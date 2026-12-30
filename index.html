@@ -80,6 +80,8 @@ details.sec>summary{cursor:pointer;list-style-position:inside}details.sec>summar
 #menu .autor{margin-top:28px;font:400 20px/1.3 'Saira Stencil One',Impact,sans-serif;color:#e2bd62;letter-spacing:.06em}
 #menu .autor small{display:block;font:13px/1.6 system-ui,sans-serif;color:#b9ccc0;letter-spacing:0}
 #menu .autor::before{content:"★";display:block;font-size:12px;margin-bottom:4px;opacity:.7}
+#cfg{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:#000a;padding:16px}
+#cfg>div{width:100%;max-width:340px;background:var(--card);color:var(--tx);border-radius:18px;padding:18px;border:2px solid #e2bd62}#cfg input[type=range]{padding:0;accent-color:#c99a2e}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&display=swap">
 </head>
@@ -88,6 +90,7 @@ details.sec>summary{cursor:pointer;list-style-position:inside}details.sec>summar
 <div id="md"></div>
 <div id="menu"></div>
 <div id="guia"></div>
+<div id="cfg"></div>
 <script>
 const BASE='cofre5';let K=BASE;const $=s=>document.querySelector(s);
 const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -246,7 +249,7 @@ function menu(tela,alvo){
  if(tela=='apagar')h=`<p>Apagar o jogo salvo de <b>${MODOS[alvo][0]}</b>? Não dá para desfazer.</p>`+bt('Não, manter meu jogo','',"menu()",'ouro')+bt('Sim, apagar e começar de novo','',`jogar('${alvo}',1)`);
  else if(tela=='modos')h=['sand','duro','milhao'].map((m,i)=>bt(['♾️ ','🪖 ','💰 '][i]+MODOS[m][0]+(ler(chaveModo(m))?' (salvo)':''),MODOS[m][1],ler(chaveModo(m))?`menu('salvo','${m}')`:`jogar('${m}',1)`)).join('')+bt('Voltar','',"menu()");
  else if(tela=='salvo')h=`<p>${MODOS[alvo][0]}: já existe um jogo salvo.</p>`+bt('Continuar esse jogo','',`jogar('${alvo}')`,'ouro')+bt('Apagar e começar de novo','',`menu('apagar','${alvo}')`)+bt('Voltar','',"menu()");
- else h=(sv?bt('▶ Continuar',resumoSalvo(u,sv),`jogar('${u}')`,'ouro'):'')+bt('Novo jogo','',ler(BASE)?"menu('salvo','carreira')":"jogar('carreira',1)",sv?'':'ouro')+bt('Outros modos de jogo','',"menu('modos')")+bt('Como jogar','Tutorial guiado dentro do jogo','demo()');
+ else h=(sv?bt('▶ Continuar',resumoSalvo(u,sv),`jogar('${u}')`,'ouro'):'')+bt('Novo jogo','',ler(BASE)?"menu('salvo','carreira')":"jogar('carreira',1)",sv?'':'ouro')+bt('Outros modos de jogo','',"menu('modos')")+bt('Como jogar','Tutorial guiado dentro do jogo','demo()')+bt('⚙ Configurações','','config()');
  const m=$('#menu');m.style.display='flex';m.scrollTop=0;speed=0;
  m.innerHTML=`<div><svg viewBox="0 0 200 200" fill="none" stroke="#e2bd62" aria-hidden="true"><circle cx="100" cy="100" r="94" stroke-width="6"/><circle cx="100" cy="100" r="82" stroke-width="8" stroke-dasharray="2 8.7" opacity=".6"/><g class="roda" stroke-width="7" stroke-linecap="round"><circle cx="100" cy="100" r="44"/><path d="M100 34v132M43 67l114 66M43 133l114-66"/></g><circle cx="100" cy="100" r="17" fill="#e2bd62"/><path d="M100 91l3 6h7l-5 5 2 7-7-4-7 4 2-7-5-5h7z" fill="#10261e" stroke="none"/></svg><h1>Banco Cofre</h1><p>Sua vida militar, seu dinheiro.</p>${h}<footer class="autor"><small>um jogo de</small>Renato Libano</footer></div>`;
 }
@@ -476,6 +479,32 @@ function gravarPerfil(fim){
  S.nome=$('#nome').value.replace(/[<>&"'`]/g,'').trim();save();render();
  if(!fim)return perfil();
  $('#md').style.display='none';if(S.ev!=null)showEvent();
+}
+// música (faixas CC0); preferências valem para todos os modos
+const FAIXAS={marcha:'Marcha',calma:'Calma'};
+let som={on:true,vol:35,faixa:'marcha'};try{som={...som,...JSON.parse(localStorage.getItem('cofre_som'))}}catch(e){}
+const audio=typeof Audio=='undefined'?null:new Audio();let amp=null,ctx=null;
+if(audio){audio.loop=true;audio.preload='none';audio.onerror=()=>{const a=$('#aviso-som');if(a)a.textContent='Não achei o arquivo da música.'}}
+// no iPhone o volume do <audio> é fixo, então passa pelo WebAudio
+function ligarGanho(){
+ if(amp||!/iP(hone|ad|od)/.test(navigator.userAgent)||!location.protocol.startsWith('http'))return;
+ ctx=new (window.AudioContext||window.webkitAudioContext)();amp=ctx.createGain();ctx.createMediaElementSource(audio).connect(amp).connect(ctx.destination);
+}
+function tocar(){
+ if(!audio)return;
+ const src='musica-'+som.faixa+'.mp3';if(audio.getAttribute('src')!=src)audio.src=src;
+ if(amp){amp.gain.value=som.vol/100;ctx.resume()}else audio.volume=som.vol/100;
+ if(som.on&&!document.hidden)audio.play().catch(()=>{});else audio.pause();
+}
+function ajustar(k,v){som[k]=v;try{localStorage.setItem('cofre_som',JSON.stringify(som))}catch(e){}ligarGanho();tocar();if(k!='vol')config();else $('#vol-n').textContent=v+'%'}
+function config(){
+ const c=$('#cfg');c.style.display='flex';
+ c.innerHTML=`<div role="dialog" aria-label="Configurações"><h3>Configurações</h3><p><b>Música</b></p><button class="${som.on?'':'s'}" onclick="ajustar('on',${!som.on})">${som.on?'Ligada (tocar para desligar)':'Desligada (tocar para ligar)'}</button><p>Volume: <span id="vol-n">${som.vol}%</span></p><input type="range" min="0" max="100" value="${som.vol}" aria-label="Volume da música" oninput="ajustar('vol',+this.value)"><p>Faixa</p>${Object.entries(FAIXAS).map(([k,n])=>`<button class="${som.faixa==k?'':'s'}" onclick="ajustar('faixa','${k}')">${n}</button> `).join('')}<p class="mu" id="aviso-som"></p><button onclick="$('#cfg').style.display='none'">Fechar</button></div>`;
+}
+if(document.addEventListener){
+ // o navegador só libera o som depois do primeiro toque
+ document.addEventListener('pointerdown',()=>{ligarGanho();tocar()},{once:true});
+ document.addEventListener('visibilitychange',tocar);
 }
 function tour(i){
  $('#menu').style.display='none';$('#md').style.display='none';speed=0;
@@ -818,7 +847,7 @@ ic.bem='M12 21s-8-5-8-11a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11z';ic.casa='M4
  if(tab=='casa')h=moradia();
  if(tab=='vida')h=`<div class="c"><h3>${R[S.p][0]}${S.arma?' de '+ARMAS[S.arma]:''}</h3><p class="mu">${S.p<8?`Próxima promoção em ${Math.max(0,R[S.p][1]-S.tr)} meses ou mais${S.p==5&&!S.esao?', exige EsAO':''}${S.p==7&&!S.eceme?', exige ECEME':''}`:'Topo da carreira no jogo'}<br>Conceito ${S.conc}/100 (abaixo de 40 atrasa a promoção em até 12 meses)</p>${R.map((r,i)=>`<div class="${i==S.p?'':'mu'}">${i<S.p?'✅ ':''}${r[0]}</div>`).join('')}</div><h2>Material (${8-falta()}/8)</h2>`+KIT.map((k,i)=>`<div class="c r"><span>${k[1]}<br><span class="mu">${k[3]} ${EF[k[0]][4]}</span></span><button onclick="shop(${i})" ${S.kit[k[0]]||avail()<k[2]*S.idx?'disabled':''}>${S.kit[k[0]]?'Comprado':brl(k[2]*S.idx)}</button></div>`).join('')+'<h2>Missões</h2>'+GOALS.map((g,i)=>`<div class="c">${S.done.includes(i)?'✅':'⬜'} ${g[0]}</div>`).join('')+`<button class="s" onclick="modal('<p>Apagar o progresso?</p><button onclick=reset()>Apagar e recomeçar</button>')">Recomeçar</button>`;
  if(S.modo=='sand')S.cash=1e9;
- $('#app').innerHTML=`<header class="${tab=='home'?'':'mini'}"><div class="top"><button class="av" onclick="perfil()" aria-label="Editar personagem"><span class="foto">${retrato()}</span><b>${SIGLA[S.p]}</b></button><div><b>Olá, ${S.nome||'militar'}</b><br><small>${R[S.p][0]}<br><span class="marca">Banco Cofre</span></small></div><button class="lk" style="margin-left:auto;color:inherit" onclick="menu()">Menu</button><button class="lk" style="color:inherit" onclick="tour(0)" aria-label="Tutorial">?</button></div>
+ $('#app').innerHTML=`<header class="${tab=='home'?'':'mini'}"><div class="top"><button class="av" onclick="perfil()" aria-label="Editar personagem"><span class="foto">${retrato()}</span><b>${SIGLA[S.p]}</b></button><div><b>Olá, ${S.nome||'militar'}</b><br><small>${R[S.p][0]}<br><span class="marca">Banco Cofre</span></small></div><button class="lk" style="margin-left:auto;color:inherit" onclick="menu()">Menu</button><button class="lk" style="color:inherit" onclick="tour(0)" aria-label="Tutorial">?</button><button class="lk" style="color:inherit" onclick="config()" aria-label="Configurações">⚙</button></div>
  <div class="bal"><div class="r"><span class="mu">Saldo em conta</span><button class="lk" onclick="S.hide^=1;render()">${S.hide?'Mostrar':'Ocultar'}</button></div><h1 class="${S.cash<0?'dn':''}">${sh(S.cash)}</h1><span class="mu">${S.modo=='sand'?'Investido '+sh(t-S.cash):'Patrimônio '+sh(t)}, ${rank}</span></div>
  <p><small id="dt">${date()}</small><progress id="pg" max="30" value="${S.day}"></progress></p>
  <div class="tl">${[['Pausar',0],['Jogar',1],['Rápido',3]].map(x=>`<button class="${speed==x[1]?'on':''}" onclick="speed=${x[1]};render()">${x[0]}</button>`).join('')}</div></header><main>${aviso()}${tab=='home'?painel():''}${h}</main><nav class="bar"><div>${nav.map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${svg(x[0])}<br>${x[1]}</button>`).join('')}</div></nav>`;
