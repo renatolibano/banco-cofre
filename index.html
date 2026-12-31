@@ -82,6 +82,19 @@ details.sec>summary{cursor:pointer;list-style-position:inside}details.sec>summar
 #menu .autor::before{content:"★";display:block;font-size:12px;margin-bottom:4px;opacity:.7}
 #cfg{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:#000a;padding:16px}
 #cfg>div{width:100%;max-width:340px;background:var(--card);color:var(--tx);border-radius:18px;padding:18px;border:2px solid #e2bd62}#cfg input[type=range]{padding:0;accent-color:#c99a2e}
+/* animações: curtas, e desligadas se o aparelho pedir menos movimento */
+main.entra>*{animation:sobe .28s ease-out backwards}main.entra>:nth-child(2){animation-delay:.05s}main.entra>:nth-child(3){animation-delay:.1s}main.entra>:nth-child(n+4){animation-delay:.15s}
+@keyframes sobe{from{opacity:0;transform:translateY(14px)}}
+main.entra progress{animation:enche .6s ease-out;transform-origin:left}@keyframes enche{from{transform:scaleX(0)}}
+#md.abre .c{animation:pula .3s cubic-bezier(.3,1.4,.5,1)}@keyframes pula{from{opacity:0;transform:scale(.9) translateY(20px)}}
+button:not(:disabled):active{transform:scale(.96)}
+.bal h1.pulsa{animation:pulsa .45s ease-out}@keyframes pulsa{40%{transform:scale(1.07);color:#c99a2e}}
+.alerta{animation:alerta 1.6s ease-in-out infinite}@keyframes alerta{50%{box-shadow:0 0 0 4px #d9482f88}}
+.confete{position:fixed;top:-20px;z-index:46;pointer-events:none;animation:cai 2.4s ease-in forwards}@keyframes cai{to{transform:translateY(105vh) rotate(540deg);opacity:.3}}
+.porta{position:fixed;inset:0;z-index:55;pointer-events:none;display:grid;place-items:center;background:radial-gradient(circle,#1f4a3a,#081a15 70%);animation:some .8s ease-in forwards}
+.porta i{font:120px/1 system-ui;font-style:normal;color:#e2bd62;animation:gira .8s ease-in-out forwards}
+@keyframes gira{to{transform:rotate(220deg) scale(1.6)}}@keyframes some{55%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){main.entra>*,main.entra progress,#md.abre .c,.bal h1.pulsa,.alerta{animation:none}.confete,.porta{display:none}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&display=swap">
 </head>
@@ -130,7 +143,7 @@ function mais(p,i){S.pick={...S.pick,[p]:i};ask(p)}
 const opcoes=p=>ATV[p]?`<p>${ATV[p].map((a,i)=>`<button class="${escolha(p)==i?'':'s'}" onclick="escolher('${p}',${i})">${a[0]}: ${brl(px(p+i))}</button> `).join('')}</p><p class="mu">Quanto mais arriscado, mais sobe e mais cai. Divida entre opções.</p>`:'';
 const METAS=[['Viagem dos sonhos',8000,24,()=>soc('san',20)],['Curso de idiomas no exterior',20000,48,()=>conc(12)],['Reformar a casa dos pais',40000,72,()=>S.pais=100]];
 function meta(i){S.meta={i,ate:S.m+METAS[i][2]};save();render()}
-function realizar(){const [n,v,,fx]=METAS[S.meta.i],g=v*S.idx;if(avail()<g)return;cobre(g);S.cash-=g;S.shadow-=g;tx(n,-g);fx();S.bem=clamp(S.bem+15,0,100);soc('san',10);news('Meta realizada: '+n+'.');S.meta=null;save();render()}
+function realizar(){const [n,v,,fx]=METAS[S.meta.i],g=v*S.idx;if(avail()<g)return;cobre(g);S.cash-=g;S.shadow-=g;tx(n,-g);fx();S.bem=clamp(S.bem+15,0,100);soc('san',10);news('Meta realizada: '+n+'.');festa();S.meta=null;save();render()}
 const cartaoMeta=()=>{const x=S.meta;if(!x)return `<div class="c"><h3>Meta pessoal</h3><div class="ac">${METAS.map((m,i)=>`<button class="s" onclick="meta(${i})"><span>${['✈️','🗣️','🏡'][i]} ${m[0]}<br><small>${m[2]} meses</small></span><b>${brl(m[1]*S.idx)}</b></button>`).join('')}</div></div>`;const [n,v]=METAS[x.i],g=v*S.idx;return `<div class="c"><h3>Meta: ${n}</h3><progress max="100" value="${Math.min(100,avail()/g*100)}"></progress><p class="mu">${brl(g)}, faltam ${Math.max(0,x.ate-S.m)} meses</p><button onclick="realizar()" ${avail()<g?'disabled':''}>Realizar</button></div>`};
 // o que volta depois: amigo, pirâmide e prazo da meta
 function memoria(){
@@ -258,7 +271,7 @@ function resumoSalvo(m,sv){
  const o=S;S=Object.assign(fresh(),sv);const t=total(),d=`${String(mc()+1).padStart(2,'0')}/${ano()}`;S=o;
  return `${MODOS[m][0]}: ${R[sv.p][0]}, ${d}<br>${m=='sand'?'Dinheiro infinito':sv.hide?'Patrimônio oculto':'Patrimônio '+brl(t)}`;
 }
-function jogar(m,zerar){treino=false;
+function jogar(m,zerar){treino=false;porta();abaAntes='';
  K=chaveModo(m);const sv=!zerar&&ler(K);
  S=sv?Object.assign(fresh(),sv):novo(m);S.modo=m;
  try{localStorage.setItem(BASE+'_ultimo',m)}catch(e){}
@@ -422,13 +435,26 @@ function recolher(){
   sm.onclick=()=>abertos.has(k)?abertos.delete(k):abertos.add(k);
  });
 }
-let visto={};
+let visto={},abaAntes='',mdAberto=false;
+function festa(){
+ if(!document.createElement)return;
+ for(let i=0;i<36;i++){const e=document.createElement('span');e.className='confete';e.textContent=['★','●','■'][i%3];
+  e.style.cssText=`left:${Math.random()*100}vw;color:${['#e2bd62','#2f9e68','#f1ead6','#d9482f'][i%4]};font-size:${10+Math.random()*12}px;animation-delay:${Math.random()*.6}s`;document.body.append(e);setTimeout(()=>e.remove(),3200)}
+}
+function animar(){
+ if(!document.createElement)return;
+ const m=document.querySelector('main');if(m&&abaAntes!=tab)m.classList.add('entra');abaAntes=tab;
+ const h=document.querySelector('.bal h1');if(h&&visto.s===S&&Math.abs(S.cash-visto.cash)>=1&&S.modo!='sand')h.classList.add('pulsa');
+ if(S.san<30)document.querySelector('header')?.classList.add('alerta');
+}
+// a porta do cofre abre ao entrar no jogo
+function porta(){if(!document.createElement)return;const e=document.createElement('div');e.className='porta';e.innerHTML='<i>☸</i>';document.body.append(e);setTimeout(()=>e.remove(),850)}
 function efeitos(){
  if(!document.createElement)return;
  const solta=(cls,html,ms,cor)=>{const e=document.createElement('div');e.className=cls;e.innerHTML=html;if(cor)e.style.color=cor;document.body.append(e);setTimeout(()=>e.remove(),ms)};
  if(visto.s===S&&$('#menu').style.display=='none'&&$('#guia').style.display!='block'){
   const d=S.cash-visto.cash;if(Math.abs(d)>=1&&!S.hide&&S.modo!='sand')solta('voa',(d>0?'+':'−')+brl(Math.abs(d)),1400,d>0?'#5fd89b':'#ff8f7a');
-  if(S.p>visto.p)solta('promo',`<h2>🎖️ Promoção!</h2><p>Agora você é ${R[S.p][0]}.</p>`,3500);
+  if(S.p>visto.p)festa(),solta('promo',`<h2>🎖️ Promoção!</h2><p>Agora você é ${R[S.p][0]}.</p>`,3500);
  }
  visto={s:S,cash:S.cash,p:S.p};
 }
@@ -642,6 +668,7 @@ function choose(i,loan){
 }
 function showEvent(){
  const e=E[S.ev],m=$('#md'),stuck=travado(e);
+ if(m.classList)m.classList.toggle('abre',m.style.display!='flex');
  const b=e[4].map((o,i)=>{const g=o[1]*S.idx,no=g>0&&g>avail(),sp=stuck&&i==menor(e);return `<button class="opt" onclick="choose(${i}${sp?',2':''})" ${no&&!sp?'disabled':''}>${o[0]}<span>${g?(g<0?'+':'')+brl(Math.abs(g)):'sem custo agora'}${sp?' (no cheque especial)':no?' (sem saldo)':''}</span></button>${no&&g*PMT<=margem()?`<button class="opt s" onclick="choose(${i},1)">${o[0]} com consignado<span>24x de ${brl(g*PMT)} (1,8% a.m.)</span></button>`:''}`}).join('');
  const ap=e[4].some(o=>o[1]*S.idx>avail())?`<p class="mu">Faltou dinheiro? Paciência dos pais: ${S.pais|0}/100${S.msg?'<br><b>'+S.msg+'</b>':''}</p>${pedir()}`:'';
  m.innerHTML=`<div class="c pop"><h3>${e[2]}</h3><p>${e[3]}</p><p class="mu">Disponível agora (conta e resgate imediato): ${brl(avail())}<br>Margem consignável: ${brl(Math.max(0,margem()))}/mês</p>${b}${ap}</div>`;m.style.display='flex';
@@ -851,7 +878,7 @@ ic.bem='M12 21s-8-5-8-11a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11z';ic.casa='M4
  <div class="bal"><div class="r"><span class="mu">Saldo em conta</span><button class="lk" onclick="S.hide^=1;render()">${S.hide?'Mostrar':'Ocultar'}</button></div><h1 class="${S.cash<0?'dn':''}">${sh(S.cash)}</h1><span class="mu">${S.modo=='sand'?'Investido '+sh(t-S.cash):'Patrimônio '+sh(t)}, ${rank}</span></div>
  <p><small id="dt">${date()}</small><progress id="pg" max="30" value="${S.day}"></progress></p>
  <div class="tl">${[['Pausar',0],['Jogar',1],['Rápido',3]].map(x=>`<button class="${speed==x[1]?'on':''}" onclick="speed=${x[1]};render()">${x[0]}</button>`).join('')}</div></header><main>${aviso()}${tab=='home'?painel():''}${h}</main><nav class="bar"><div>${nav.map(x=>`<button class="${tab==x[0]?'on':''}" onclick="go('${x[0]}')">${svg(x[0])}<br>${x[1]}</button>`).join('')}</div></nav>`;
- recolher();efeitos();
+ recolher();animar();efeitos();
 }
 render();menu();
 </script>
